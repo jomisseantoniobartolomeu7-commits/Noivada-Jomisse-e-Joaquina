@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Validação de Convites - Jomisse & Joaquina</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f8f5ed;
+      color: #333;
+      text-align: center;
+      padding: 20px;
+    }
+    .container {
+      max-width: 500px;
+      margin: 20px auto;
+      padding: 24px;
+      background: white;
+      border: 2px solid #c5a45b;
+      border-radius: 16px;
+    }
+    h1 { color: #a8873d; }
+    button {
+      background: #a8873d;
+      color: white;
+      border: 0;
+      border-radius: 8px;
+      padding: 16px 22px;
+      font-size: 17px;
+      margin: 8px;
+    }
+    #reader { width: 100%; margin-top: 20px; }
+    #status { margin-top: 20px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Jomisse &amp; Joaquina</h1>
+    <p>Validação de convites — Noivado</p>
+    <p>19 de Dezembro de 2026 · 16h00</p>
+
+    <button id="start">Iniciar leitura</button>
+    <button id="stop" disabled>Parar câmara</button>
+
+    <div id="reader"></div>
+    <p id="status">Prima Iniciar leitura para começar.</p>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxMUgTx_u8O8i0pZZGrDIArNsWoiinCoT-ZOF9JyWmVxBEkPVoCh6JNwT2mBvYs5Ltmpg/exec";
+
+    let scanner = null;
+    let running = false;
+    let processing = false;
+
+    const startButton = document.getElementById("start");
+    const stopButton = document.getElementById("stop");
+    const statusBox = document.getElementById("status");
+
+    function show(message) {
+      statusBox.textContent = message;
+    }
+
+    function validateCode(token) {
+      return new Promise(function(resolve, reject) {
+        const callbackName = "resultadoQR";
+
+        const script = document.createElement("script");
+        const timer = setTimeout(function() {
+          cleanup();
+          reject(new Error("Tempo esgotado ao contactar o sistema."));
+        }, 15000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          script.remove();
+          delete window[callbackName];
+        }
+
+        window[callbackName] = function(result) {
+          cleanup();
+          resolve(result);
+        };
+
+        script.onerror = function() {
+          cleanup();
+          reject(new Error("Não foi possível contactar o sistema."));
+        };
+
+        script.src = API_URL +
+          "?action=validate&token=" + encodeURIComponent(token) +
+          "&callback=" + callbackName;
+
+        document.body.appendChild(script);
+      });
+    }
+
+    async function startScanner() {
+      if (running || processing) return;
+
+      try {
+        if (typeof Html5Qrcode === "undefined") {
+          throw new Error("O leitor QR não carregou. Verifique a internet.");
+        }
+
+        if (!scanner) {
+          scanner = new Html5Qrcode("reader");
+        }
+
+        show("A abrir a câmara...");
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          async function(decodedText) {
+            if (processing) return;
+
+            processing = true;
+            show("QR Code lido. A validar convite...");
+
+            try {
+              await scanner.stop();
+              running = false;
+
+              const result = await validateCode(decodedText);
+
+              if (result.status === "ok") {
+                show("ENTRADA AUTORIZADA — Convite nº " + result.number);
+              } else if (result.status === "used") {
+                show("ATENÇÃO: Convite já utilizado. Nº " + result.number);
+              } else {
+                show("CONVITE INVÁLIDO — Código não reconhecido.");
+              }
+            } catch(error) {
+              show("Erro: " + String(error));
+            }
+
+            startButton.disabled = false;
+            stopButton.disabled = true;
+            processing = false;
+          }
+        );
+
+        running = true;
+        startButton.disabled = true;
+        stopButton.disabled = false;
+        show("Câmara ativa. Aponte para o QR Code.");
+
+      } catch(error) {
+        running = false;
+        startButton.disabled = false;
+        stopButton.disabled = true;
+        show("Não foi possível abrir a câmara: " + String(error));
+      }
+    }
+
+    async function stopScanner() {
+      if (!scanner || !running) return;
+
+      try {
+        await scanner.stop();
+        running = false;
+        show("Leitura parada.");
+      } catch(error) {
+        show("Erro ao parar a câmara: " + String(error));
+      }
+
+      startButton.disabled = false;
+      stopButton.disabled = true;
+    }
+
+    startButton.addEventListener("click", startScanner);
+    stopButton.addEventListener("click", stopScanner);
+  </script>
+</body>
+</html>
