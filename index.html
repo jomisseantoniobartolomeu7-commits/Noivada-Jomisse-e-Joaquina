@@ -32,7 +32,30 @@
       margin: 8px;
     }
     #reader { width: 100%; margin-top: 20px; }
-    #status { margin-top: 20px; font-weight: bold; }
+    #status {
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 12px;
+  font-weight: bold;
+  font-size: 19px;
+  background: #e8eefc;
+  color: #2454a6;
+}
+
+#status.sucesso {
+  background: #d9f5df;
+  color: #14752d;
+}
+
+#status.usado {
+  background: #f9dada;
+  color: #b42318;
+}
+
+#status.invalido {
+  background: #ffedcc;
+  color: #995500;
+}
   </style>
 </head>
 <body>
@@ -59,9 +82,10 @@
     const stopButton = document.getElementById("stop");
     const statusBox = document.getElementById("status");
 
-    function show(message) {
-      statusBox.textContent = message;
-    }
+    function show(message, tipo = "") {
+  statusBox.textContent = message;
+  statusBox.className = tipo;
+}
 
     function validateCode(token) {
       return new Promise(function(resolve, reject) {
@@ -127,12 +151,12 @@
               const result = await validateCode(decodedText);
 
               if (result.status === "ok") {
-                show("ENTRADA AUTORIZADA — Convite nº " + result.number);
-              } else if (result.status === "used") {
-                show("ATENÇÃO: Convite já utilizado. Nº " + result.number);
-              } else {
-                show("CONVITE INVÁLIDO — Código não reconhecido.");
-              }
+  show("✓ ENTRADA AUTORIZADA — Convite nº " + result.number, "sucesso");
+} else if (result.status === "used") {
+  show("✕ CONVITE JÁ UTILIZADO — Nº " + result.number, "usado");
+} else {
+  show("! CONVITE INVÁLIDO — Código não reconhecido.", "invalido");
+}
             } catch(error) {
               show("Erro: " + String(error));
             }
